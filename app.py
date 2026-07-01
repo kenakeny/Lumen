@@ -288,6 +288,7 @@ class App(ShowBase):
             if self._hazard_timer >= 0.5:
                 self.player.take_damage(int(HAZARD_DAMAGE_PER_SEC * self._hazard_timer))
                 self._hazard_timer = 0.0
+                self.audio.play("ouch")
                 self.hud.show_feedback("Burning!", color=(1, 0.4, 0.0, 1))
         else:
             self._hazard_timer = 0.0
