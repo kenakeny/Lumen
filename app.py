@@ -10,6 +10,7 @@ from systems.collision_manager import CollisionManager
 from systems.combat import CombatSystem
 from systems.audio import AudioManager
 from ui.hud import HUD
+from ui.minimap import Minimap
 from ui.menu import MainMenu, PauseMenu
 from world.dungeon import Dungeon
 from config import (
@@ -57,6 +58,7 @@ class App(ShowBase):
         self._setup_world()
 
         self.hud = HUD(self)
+        self.minimap = Minimap(self)
         self.combat = CombatSystem(self)
 
         self.collision_mgr.accept("player-into-orb", self._on_orb_collected)
@@ -128,6 +130,7 @@ class App(ShowBase):
         self.cam_controller.destroy()   # also releases the mouse
         self.player.destroy()
         self.dungeon.destroy()
+        self.minimap.destroy()
         self.hud.destroy()
         self._started = False
 
@@ -294,5 +297,6 @@ class App(ShowBase):
             return task.done
 
         self.hud.update(self.player.hp, 100, self.score, self.current_level)
+        self.minimap.update()
         self.cam_controller.update(dt)
         return task.cont

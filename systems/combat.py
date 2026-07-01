@@ -15,7 +15,7 @@ class Projectile:
 
         self.node = app.loader.loadModel("models/smiley")
         self.node.reparentTo(app.render)
-        self.node.setScale(0.18)
+        self.node.setScale(0.3)
         self.node.setPos(pos)
         self.node.setTextureOff(1)
         self.node.setColor(Vec4(1.0, 0.85, 0.2, 1.0))
