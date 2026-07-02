@@ -176,8 +176,12 @@ class Player:
         self.knockback = d * force
 
     def die(self):
+        self.hp=0
+        if self._flash_seq:
+            self._flash_seq.finish()
+            self._flash_seq = None
+        self.node.clearColorScale()
         # the App detects hp <= 0 and handles game over; nothing to do here
-        pass
 
     def heal(self, amount):
         self.hp += amount

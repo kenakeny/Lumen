@@ -6,26 +6,35 @@ from panda3d.core import TextNode, TransparencyAttrib, LineSegs
 
 
 class HUD:
+    """Corner-pinned widgets parent to ShowBase's a2dTopLeft / a2dTopRight /
+    a2dTopCenter anchor nodes, which Panda repositions on every window-aspect
+    change — so the layout holds at any resolution instead of assuming one."""
+
+    HP_X = 0.35   # health bar offset from the left edge (also used in update)
+
     def __init__(self, app):
         self.app = app
         self._feedback_seq = None
 
         self.hp_frame = OnscreenImage(
             image="assets/models/UI/stoneFrame.png",
-            pos=(-1.1, 0, 0.85),
+            parent=app.a2dTopLeft,
+            pos=(self.HP_X, 0, -0.15),
             scale=(0.35, 1, 0.06),
         )
         self.hp_frame.setTransparency(TransparencyAttrib.MAlpha)
 
         self.hp_bar = DirectFrame(
+            parent=app.a2dTopLeft,
             frameColor=(0.2, 0.8, 0.2, 1),
             frameSize=(-0.3, 0.3, -0.04, 0.04),
-            pos=(-1.1, 0, 0.85),
+            pos=(self.HP_X, 0, -0.15),
         )
 
         self.score_text = OnscreenText(
+            parent=app.a2dTopRight,
             text="Score: 0",
-            pos=(1.3, 0.9),
+            pos=(-0.12, -0.1),
             scale=0.06,
             fg=(1, 1, 1, 1),
             shadow=(0, 0, 0, 0.8),
@@ -34,8 +43,9 @@ class HUD:
         )
 
         self.level_text = OnscreenText(
+            parent=app.a2dTopCenter,
             text="Level 1",
-            pos=(0, 0.92),
+            pos=(0, -0.08),
             scale=0.06,
             fg=(0.8, 0.8, 0.2, 1),
             shadow=(0, 0, 0, 0.8),
@@ -44,8 +54,9 @@ class HUD:
         )
 
         self.hp_text = OnscreenText(
+            parent=app.a2dTopLeft,
             text="100",
-            pos=(-1.1, 0.83),
+            pos=(self.HP_X, -0.17),
             scale=0.04,
             fg=(1, 1, 1, 1),
             shadow=(0, 0, 0, 0.8),
@@ -53,7 +64,9 @@ class HUD:
             mayChange=True,
         )
 
+        # center-screen elements are aspect-independent; plain aspect2d is fine
         self.feedback = OnscreenText(
+            parent=app.aspect2d,
             text="",
             pos=(0, 0.2),
             scale=0.09,
@@ -65,8 +78,9 @@ class HUD:
         self.feedback.hide()
 
         self.combo_text = OnscreenText(
+            parent=app.a2dTopRight,
             text="",
-            pos=(1.3, 0.82),
+            pos=(-0.12, -0.18),
             scale=0.05,
             fg=(1, 0.8, 0.0, 1),
             shadow=(0, 0, 0, 0.8),
@@ -94,8 +108,8 @@ class HUD:
     def update(self, hp, max_hp, score, level=1, multiplier=1):
         ratio = max(0, hp / max_hp)
         self.hp_bar["frameSize"] = (-0.3 * ratio, 0.3 * ratio, -0.04, 0.04)
-        offset = 0.3 * (1 - ratio)
-        self.hp_bar.setX(-1.1 - offset)
+        offset = 0.3 * (1 - ratio)   # keep the bar's left edge pinned as it drains
+        self.hp_bar.setX(self.HP_X - offset)
 
         if ratio > 0.5:
             self.hp_bar["frameColor"] = (0.2, 0.8, 0.2, 1)

@@ -18,12 +18,13 @@ class Minimap:
     def __init__(self, app):
         self.app = app
 
-        self.radius = 0.22             # ring radius in aspect2d units
-        self.cx, self.cz = 1.06, 0.60  # center (top-right corner)
+        self.radius = 0.22               # ring radius in aspect2d units
+        self.cx, self.cz = -0.36, -0.40  # offset from the top-right corner
 
-        # anchor node so everything (disc, ring, blips) shares the panel origin
+        # anchored to a2dTopRight so the radar hugs the corner at any window
+        # aspect; everything (disc, ring, blips) shares this panel origin
         self.frame = DirectFrame(
-            parent=app.aspect2d, frameColor=(0, 0, 0, 0),
+            parent=app.a2dTopRight, frameColor=(0, 0, 0, 0),
             frameSize=(0, 0, 0, 0), pos=(self.cx, 0, self.cz),
         )
         self.frame.setBin("fixed", 0)

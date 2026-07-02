@@ -11,11 +11,20 @@ class MainMenu:
         self.app = app
         self.on_start = on_start
 
-        # dim full-screen backdrop (over-sized so it covers any aspect ratio)
+        # backdrop on render2d spans the window exactly at any aspect ratio;
+        # sort=-1 makes it draw before aspect2d, i.e. behind the content
+        self.backdrop = DirectFrame(
+            parent=app.render2d,
+            frameColor=(0.04, 0.05, 0.08, 0.92),
+            frameSize=(-1.0, 1.0, -1.0, 1.0),
+        )
+        self.backdrop.reparentTo(app.render2d, sort=-1)
+
+        # content root on aspect2d so text and buttons keep square proportions
         self.frame = DirectFrame(
             parent=app.aspect2d,
-            frameColor=(0.04, 0.05, 0.08, 0.92),
-            frameSize=(-2.0, 2.0, -1.0, 1.0),
+            frameColor=(0, 0, 0, 0),
+            frameSize=(-1.0, 1.0, -1.0, 1.0),
         )
 
         # optional banner, e.g. shown on returning here after death
@@ -79,6 +88,7 @@ class MainMenu:
         self.on_start()
 
     def destroy(self):
+        self.backdrop.destroy()
         self.frame.destroy()   # destroys all child gui as well
 
 
@@ -87,10 +97,19 @@ class PauseMenu:
     up so the buttons are clickable."""
 
     def __init__(self, app, on_resume, on_quit):
+        # same two-layer scheme as MainMenu: exact-fit dim on render2d,
+        # aspect-correct content on aspect2d
+        self.backdrop = DirectFrame(
+            parent=app.render2d,
+            frameColor=(0.04, 0.05, 0.08, 0.72),
+            frameSize=(-1.0, 1.0, -1.0, 1.0),
+        )
+        self.backdrop.reparentTo(app.render2d, sort=-1)
+
         self.frame = DirectFrame(
             parent=app.aspect2d,
-            frameColor=(0.04, 0.05, 0.08, 0.72),
-            frameSize=(-2.0, 2.0, -1.0, 1.0),
+            frameColor=(0, 0, 0, 0),
+            frameSize=(-1.0, 1.0, -1.0, 1.0),
         )
         self.title = OnscreenText(
             parent=self.frame, text="Paused", pos=(0, 0.4), scale=0.16,
@@ -121,4 +140,5 @@ class PauseMenu:
         )
 
     def destroy(self):
+        self.backdrop.destroy()
         self.frame.destroy()
