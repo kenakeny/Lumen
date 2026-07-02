@@ -10,6 +10,7 @@ SFX_FILES = {
     "enemy_damaged": "enemy_damaged.mp3",   # enemies die in one hit
     "orb_pickup":    "orb_pickup.mp3",
     "ouch":          "Ouch.mp3",            # player takes damage
+    "rumble":        "rumble.wav",          # the dungeon grows a new room
 }
 MUSIC_FILE = "music.mp3"
 

@@ -22,8 +22,7 @@ ROOM_SIZE = 24
 WALL_HEIGHT = 4
 WALL_THICKNESS = 0.4
 DOOR_WIDTH = 4
-DUNGEON_GRID = 7
-DUNGEON_ROOMS = 15
+DUNGEON_ROOMS = 15   # rooms at the start; the dungeon keeps growing as you explore
 
 ENEMY_SPEED = 2.5
 ENEMY_CHASE_SPEED = 5

@@ -1,8 +1,9 @@
 # Lumen
 
 A top-down-ish twin-stick dungeon crawler built with [Panda3D](https://www.panda3d.org/).
-Explore a simple procedurally generated dungeon, grab glowing orbs for score, dodge
-hazards, and gun down enemies that hunt you down.
+Explore a procedurally generated dungeon that keeps growing as you explore — stepping
+into a new room can open a doorway to one that wasn't there before. Grab glowing orbs
+for score, dodge hazards, and gun down enemies that hunt you down.
 
 ## Gameplay
 
@@ -77,7 +78,8 @@ Audio:
 2. Shoot sound: Laser FX #3 by danlucaz -- https://freesound.org/s/517763/ -- License: Creative Commons 0
 3. Damage sound effect: Damage sound effect by Raclure -- https://freesound.org/s/458867/ -- License: Creative Commons 0
 4. Ouch: Ouch ! by Legnalegna55 -- https://freesound.org/s/547344/ -- License: Creative Commons 0
-5. Ambient music: Ambient electronic music 001 by frankum -- https://freesound.org/s/328368/ -- License: Attribution 4.0
+5. Room spawn: Earthquake M4 seismic sound by gfarge -- https://freesound.org/s/815484/ -- License: Attribution NonCommercial 4.0
+6. Ambient music: Ambient electronic music 001 by frankum -- https://freesound.org/s/328368/ -- License: Attribution 4.0
 ## License
 
 Released under the [MIT License](LICENSE).

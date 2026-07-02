@@ -183,6 +183,8 @@ class App(ShowBase):
 
         self._orb_spawn_timer = 0.0
         self._enemy_spawn_timer = 0.0
+        # rooms the player has stepped into; entering a fresh one grows the dungeon
+        self._visited_cells = {self.dungeon.cell_of(self.player.node.getPos())}
 
     def _scatter_in_room(self, center):
         """Random point inside a room, kept away from the walls."""
@@ -196,6 +198,18 @@ class App(ShowBase):
     def _spawn_orb(self):
         center = random.choice(self.non_spawn)
         self.orbs.append(Orb(self, self._scatter_in_room(center)))
+
+    def _populate_room(self, center):
+        """Stock a freshly grown room: a couple of orbs, usually an enemy, and
+        the occasional hazard — so new territory is worth (and risky) to enter.
+        Respects the same live caps as the timed spawners."""
+        for _ in range(random.randint(1, 2)):
+            if len(self.orbs) < ORB_MAX:
+                self.orbs.append(Orb(self, self._scatter_in_room(center)))
+        if len(self.enemies) < ENEMY_MAX and random.random() < 0.6:
+            self.enemies.append(Enemy(self, self._scatter_in_room(center), center))
+        if random.random() < 0.15:
+            self.hazards.append(HazardZone(self, center))
 
     def _spawn_enemy(self):
         # prefer rooms that aren't right on top of the player
@@ -268,6 +282,18 @@ class App(ShowBase):
         self.player.update(dt, self.cam_controller.yaw)
 
         player_pos = self.player.node.getPos()
+
+        # the dungeon expands as you explore: first visit to a room sprouts a
+        # new room off it (if it has a free side) and opens a doorway to it
+        cell = self.dungeon.cell_of(player_pos)
+        if cell in self.dungeon.cells and cell not in self._visited_cells:
+            self._visited_cells.add(cell)
+            new_center = self.dungeon.expand_from(cell)
+            if new_center is not None:
+                self.non_spawn.append(new_center)
+                self.audio.play("rumble")
+                self._populate_room(new_center)
+
         for enemy in self.enemies:
             enemy.update(dt, player_pos)
 
