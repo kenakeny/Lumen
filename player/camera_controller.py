@@ -7,6 +7,7 @@ from config import (
     CAM_DISTANCE, CAM_HEIGHT, CAM_ELEV, CAM_ELEV_MIN, CAM_ELEV_MAX,
     CAM_SENSITIVITY, CAM_DAMPING, Masks,
 )
+from utils.math_utils import smooth_damp
 
 
 class CameraController:
@@ -17,6 +18,7 @@ class CameraController:
         self.height = CAM_HEIGHT
         self.damping = CAM_DAMPING
         self._cur_distance = CAM_DISTANCE   # smoothed stand-off, shrinks at walls
+        self._dist_vel = 0.0                # smooth_damp velocity state
         self._occlude_deadband = 1.5        # ignore walls that block less than this
 
         self.yaw = 0.0
@@ -163,11 +165,12 @@ class CameraController:
             if hit_dist < self.distance - self._occlude_deadband:
                 target_dist = hit_dist
 
-        # Ease the stand-off toward the target: pull in a touch faster than we
-        # let back out, but gently either way so corrections read as a slow
-        # zoom along the aim line, not a lurch.
-        rate = self.damping * (1.6 if target_dist < self._cur_distance else 0.6)
-        self._cur_distance += (target_dist - self._cur_distance) * min(1.0, rate * dt)
+        # Ease the stand-off toward the target with a critically-damped spring
+        # (smooth_damp): pull in a touch faster than we let back out, but
+        # gently either way so corrections read as a slow zoom, not a lurch.
+        smooth_time = 2.0 / (self.damping * (1.6 if target_dist < self._cur_distance else 0.6))
+        self._cur_distance, self._dist_vel = smooth_damp(
+            self._cur_distance, target_dist, self._dist_vel, smooth_time, dt)
 
         desired_pos = Point3(look_target - forward * self._cur_distance)
         if desired_pos.z < 0.5:          # don't sink under the floor when aiming up

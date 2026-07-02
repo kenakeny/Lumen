@@ -77,7 +77,7 @@ def build_room(parent, gx, gy, openings):
     floor_np.setPos(0, 0, -0.05)
     floor_np.setMaterial(floor_mat)
 
-    floor_col = CollisionNode("floor_col")
+    floor_col = CollisionNode("floor")   # shared name so one event catches all
     floor_col.addSolid(CollisionBox(Point3(0, 0, -0.05), hs, hs, 0.05))
     floor_col.setIntoCollideMask(Masks.FLOOR)
     floor_col.setFromCollideMask(Masks.EMPTY)
@@ -154,7 +154,7 @@ def _place_wall(root, seg, mat):
     np.setPos(px, py, pz)
     np.setMaterial(mat)
 
-    col = CollisionNode(name + "_col")
+    col = CollisionNode("wall")   # shared name so one event catches all walls
     col.addSolid(CollisionBox(Point3(0, 0, 0), hx, hy, hz))
     col.setIntoCollideMask(Masks.WALL)
     col.setFromCollideMask(Masks.EMPTY)

@@ -5,16 +5,19 @@ from player.player import Player
 from player.camera_controller import CameraController
 from entities.orb import Orb
 from entities.enemy import Enemy
-from entities.hazard import HazardZone, HAZARD_SIZE
+from entities.hazard import HazardZone
 from systems.collision_manager import CollisionManager
 from systems.combat import CombatSystem
 from systems.audio import AudioManager
+from systems.scoring import ScoreTracker
+from systems.save import load_high_score, save_high_score
 from ui.hud import HUD
 from ui.minimap import Minimap
 from ui.menu import MainMenu, PauseMenu
 from world.dungeon import Dungeon
+from world.lighting import setup_lighting
 from config import (
-    ORB_SCORE_VALUE, ENEMY_DAMAGE, ENEMY_DAMAGE_COOLDOWN,
+    ENEMY_DAMAGE, ENEMY_DAMAGE_COOLDOWN,
     HAZARD_DAMAGE_PER_SEC, ROOM_SIZE,
     ORB_INITIAL_COUNT, ORB_MAX, ORB_SPAWN_INTERVAL,
     ENEMY_INITIAL_COUNT, ENEMY_MAX, ENEMY_SPAWN_INTERVAL,
@@ -32,7 +35,7 @@ class App(ShowBase):
         props.setSize(1024, 720)
         self.win.requestProperties(props)
 
-        self._setup_lighting()
+        setup_lighting(self.render)
 
         # audio is persistent across games; ambient loop plays under the menu too
         self.audio = AudioManager(self)
@@ -40,7 +43,9 @@ class App(ShowBase):
 
         # show the menu first; the game world and loop start on "Start"
         self._started = False
-        self.menu = MainMenu(self, on_start=self._start_game)
+        self.high_score = load_high_score()
+        self.menu = MainMenu(
+            self, on_start=self._start_game, high_score=self.high_score)
 
     def _start_game(self):
         if self._started:
@@ -50,10 +55,11 @@ class App(ShowBase):
         self.pause_menu = None
 
         self.collision_mgr = CollisionManager(self)
-        self.score = 0
+        self.scoring = ScoreTracker()
         self.current_level = 1
         self._enemy_dmg_cooldown = 0.0
         self._hazard_timer = 0.0
+        self._in_hazard = False
 
         self._setup_world()
 
@@ -64,6 +70,10 @@ class App(ShowBase):
         self.collision_mgr.accept("player-into-orb", self._on_orb_collected)
         self.collision_mgr.accept("player-into-enemy", self._on_enemy_hit)
         self.collision_mgr.accept("projectile-into-enemy", self.combat.on_hit)
+        self.collision_mgr.accept("projectile-into-wall", self.combat.on_environment)
+        self.collision_mgr.accept("projectile-into-floor", self.combat.on_environment)
+        self.collision_mgr.accept("player-into-hazard", self._on_hazard)
+        self.collision_mgr.accept("player-again-hazard", self._on_hazard)
         self.accept("escape", self._toggle_pause)
 
         self.taskMgr.add(self._update, "game_update")
@@ -93,19 +103,26 @@ class App(ShowBase):
 
     def _quit_to_menu(self):
         self._teardown_game()
-        self.menu = MainMenu(self, on_start=self._start_game)
+        self.menu = MainMenu(
+            self, on_start=self._start_game, high_score=self.high_score)
 
     def _game_over(self):
-        score = self.score
+        score = self.scoring.score
+        self.high_score = save_high_score(score)   # persists if it's a new best
         self._teardown_game()
         self.menu = MainMenu(
-            self, on_start=self._start_game, message=f"You died    Score: {score}")
+            self, on_start=self._start_game, high_score=self.high_score,
+            message=f"You died    Score: {score}")
 
     def _teardown_game(self):
         self.taskMgr.remove("game_update")
         self.ignore("player-into-orb")
         self.ignore("player-into-enemy")
         self.ignore("projectile-into-enemy")
+        self.ignore("projectile-into-wall")
+        self.ignore("projectile-into-floor")
+        self.ignore("player-into-hazard")
+        self.ignore("player-again-hazard")
         self.ignore("escape")
 
         if self.pause_menu:
@@ -133,17 +150,6 @@ class App(ShowBase):
         self.minimap.destroy()
         self.hud.destroy()
         self._started = False
-
-    def _setup_lighting(self):
-        ambient = p3d.AmbientLight("ambient")
-        ambient.setColor((0.3, 0.3, 0.3, 1))
-        self.render.setLight(self.render.attachNewNode(ambient))
-
-        sun = p3d.DirectionalLight("sun")
-        sun.setColor((1, 1, 1, 1))
-        sun_np = self.render.attachNewNode(sun)
-        sun_np.setHpr(45, -45, 0)
-        self.render.setLight(sun_np)
 
     def _setup_world(self):
         self.dungeon = Dungeon(self)
@@ -221,10 +227,10 @@ class App(ShowBase):
         for orb in self.orbs:
             if not orb.collected and orb.node == orb_np:
                 orb.destroy()
-                self.score += ORB_SCORE_VALUE
+                points = self.scoring.add_orb()
                 self.audio.play("orb_pickup")
                 self.hud.show_feedback(
-                    f"+{ORB_SCORE_VALUE}!",
+                    f"+{points}!",
                     color=(0.2, 0.8, 1.0, 1),
                 )
                 break
@@ -247,15 +253,11 @@ class App(ShowBase):
             knockback = p3d.Vec3(0, 1, 0)
         self.player.apply_knockback(knockback)
 
-    def _player_in_hazard(self):
-        p = self.player.node.getPos()
-        for h in self.hazards:
-            if not h.active:
-                continue
-            hp = h.node.getPos()
-            if abs(p.x - hp.x) <= HAZARD_SIZE and abs(p.y - hp.y) <= HAZARD_SIZE:
-                return True
-        return False
+    def _on_hazard(self, entry):
+        """Fired by the collision handler's 'again' pattern every frame the
+        player overlaps a hazard, same as orb/enemy contacts go through the
+        collision system rather than a manual position check."""
+        self._in_hazard = True
 
     def _update(self, task):
         if self.paused:
@@ -283,7 +285,10 @@ class App(ShowBase):
         if self._enemy_dmg_cooldown > 0:
             self._enemy_dmg_cooldown -= dt
 
-        if self._player_in_hazard():
+        # _in_hazard is set by the hazard 'again' collision event, which the
+        # event manager dispatches at the start of the frame — so consume the
+        # flag here, then clear it for the next dispatch.
+        if self._in_hazard:
             self._hazard_timer += dt
             if self._hazard_timer >= 0.5:
                 self.player.take_damage(int(HAZARD_DAMAGE_PER_SEC * self._hazard_timer))
@@ -292,12 +297,13 @@ class App(ShowBase):
                 self.hud.show_feedback("Burning!", color=(1, 0.4, 0.0, 1))
         else:
             self._hazard_timer = 0.0
+        self._in_hazard = False
 
         if self.player.hp <= 0:
             self._game_over()
             return task.done
 
-        self.hud.update(self.player.hp, 100, self.score, self.current_level)
+        self.hud.update(self.player.hp, 100, self.scoring.score, self.current_level)
         self.minimap.update()
         self.cam_controller.update(dt)
         return task.cont

@@ -12,6 +12,8 @@ class CollisionManager:
         # event handler for triggers (orb pickup, hazards)
         self.handler = CollisionHandlerEvent()
         self.handler.addInPattern("%fn-into-%in")
+        # fires every frame the overlap persists (used for hazard burn ticks)
+        self.handler.addAgainPattern("%fn-again-%in")
 
         # NOTE: must be the discrete pusher — CollisionHandlerFluidPusher does
         # not detect CollisionBox into-solids in Panda3D 1.10, so the player

@@ -22,7 +22,8 @@ class Projectile:
 
         col_node = CollisionNode("projectile")
         col_node.addSolid(CollisionSphere(0, 0, 0, 0.3))
-        col_node.setFromCollideMask(Masks.ENEMY)
+        # a bullet dies on the first thing it touches: enemy, wall, or floor
+        col_node.setFromCollideMask(Masks.ENEMY | Masks.WALL | Masks.FLOOR)
         col_node.setIntoCollideMask(Masks.EMPTY)
         self.col_np = self.node.attachNewNode(col_node)
 
@@ -37,6 +38,7 @@ class Projectile:
 
     def destroy(self):
         self.alive = False
+        self.app.collision_mgr.unregister(self.col_np)   # drop stale collider
         self.col_np.removeNode()
         self.node.removeNode()
 
@@ -95,11 +97,22 @@ class CombatSystem:
             if enemy.alive and enemy.node == enemy_np:
                 enemy.destroy()
                 self.app.audio.play("enemy_damaged")
-                self.app.score += ENEMY_KILL_SCORE
+                self.app.scoring.add_kill()
                 self.app.hud.show_feedback(
                     f"+{ENEMY_KILL_SCORE} Kill!",
                     color=(1, 0.5, 0.1, 1),
                 )
+                break
+
+    def on_environment(self, entry):
+        """Bullet struck a wall or the floor: destroy it, no damage or score."""
+        proj_np = entry.getFromNodePath().getParent()
+        for p in self.projectiles:
+            if p.alive and p.node == proj_np:
+                hit_pos = p.node.getPos()
+                p.destroy()
+                self.projectiles.remove(p)
+                self._spawn_hit_effect(hit_pos)
                 break
 
     def _spawn_hit_effect(self, pos):

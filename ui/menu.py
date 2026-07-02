@@ -7,7 +7,7 @@ class MainMenu:
     """Title screen shown before the game starts. Calls ``on_start`` when the
     player clicks Start, after tearing itself down."""
 
-    def __init__(self, app, on_start, message=None):
+    def __init__(self, app, on_start, message=None, high_score=0):
         self.app = app
         self.on_start = on_start
 
@@ -35,6 +35,14 @@ class MainMenu:
             pos=(0, 0.30), scale=0.06, fg=(0.75, 0.78, 0.85, 1),
             align=TextNode.ACenter,
         )
+
+        # persisted best score (from systems.save), hidden until one exists
+        if high_score > 0:
+            OnscreenText(
+                parent=self.frame, text=f"Best: {high_score}",
+                pos=(0, 0.20), scale=0.055, fg=(1.0, 0.85, 0.3, 1),
+                align=TextNode.ACenter,
+            )
 
         self.start_btn = DirectButton(
             parent=self.frame, text="Start", pos=(0, 0, 0.02), scale=0.11,

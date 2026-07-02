@@ -12,6 +12,7 @@ hazards, and gun down enemies that hunt you down.
   fully clears out.
 - **Hazards** — glowing floor zones that burn you while you stand in them.
 - **Score** — earned from orbs and kills, shown on the HUD alongside your health.
+  Your best score is saved between runs and shown on the main menu.
 
 ## Controls
 
@@ -34,11 +35,20 @@ Aiming, facing, and movement are all driven by the camera's forward direction, s
 ## Running
 
 ```bash
-# install the one dependency
-pip install panda3d
+# install dependencies (just Panda3D)
+pip install -r requirements.txt
 
 # launch the game
 python main.py
+```
+
+## Tests
+
+The pure-logic pieces (camera smoothing, scoring, high-score persistence) are
+covered by unit tests. From the repo root:
+
+```bash
+python -m unittest
 ```
 
 ## Project layout
