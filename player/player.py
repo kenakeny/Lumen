@@ -3,17 +3,17 @@ from direct.interval.IntervalGlobal import Sequence, Wait, Func
 from panda3d.core import (
     Vec3, CollisionSphere, CollisionNode, CollisionRay, KeyboardButton,
 )
-from math import atan2, degrees
+from math import atan2, degrees, exp
 from config import (
     PLAYER_SPEED, SPRINT_MULTIPLIER, GRAVITY, JUMP_SPEED,
-    KNOCKBACK_FORCE, KNOCKBACK_DAMPING, Masks,
+    KNOCKBACK_FORCE, KNOCKBACK_DAMPING, PLAYER_MAX_HP, Masks,
 )
 
 
 class Player:
     def __init__(self, app):
         self.app = app
-        self.hp = 100
+        self.hp = PLAYER_MAX_HP
         self.speed = PLAYER_SPEED
         self.vel_z = 0.0
         self.is_grounded = True
@@ -71,8 +71,7 @@ class Player:
         return self._mw.is_button_down(self._buttons[action])
 
     def update(self, dt, cam_yaw=0.0):
-        dt = min(dt, 0.05)
-
+        # dt arrives pre-clamped by the App's game loop
         input_dir = Vec3(0, 0, 0)
         if self._down("forward"):
             input_dir.y += 1
@@ -111,7 +110,7 @@ class Player:
         if self.knockback.lengthSquared() > 1e-4:
             pos.x += self.knockback.x * dt
             pos.y += self.knockback.y * dt
-            self.knockback *= max(0.0, 1.0 - KNOCKBACK_DAMPING * dt)
+            self.knockback *= exp(-KNOCKBACK_DAMPING * dt)   # framerate-independent decay
             if self.knockback.lengthSquared() < 0.25:
                 self.knockback.set(0, 0, 0)
             displaced = True
@@ -185,8 +184,8 @@ class Player:
 
     def heal(self, amount):
         self.hp += amount
-        if self.hp > 100:
-            self.hp = 100
+        if self.hp > PLAYER_MAX_HP:
+            self.hp = PLAYER_MAX_HP
 
     def destroy(self):
         if self._flash_seq:

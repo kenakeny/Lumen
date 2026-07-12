@@ -116,9 +116,15 @@ class Minimap:
                 p = h.node.getPos()
                 self._blip(ls, p.x - pp.x, p.y - pp.y, 0.013)
 
-        ls.setColor(1.0, 0.85, 0.2, 1.0)  # orbs
+        ls.setColor(1.0, 0.85, 0.2, 1.0)  # score orbs
         for o in self.app.orbs:
-            if not o.collected:
+            if not o.collected and o.kind == "score":
+                p = o.node.getPos()
+                self._blip(ls, p.x - pp.x, p.y - pp.y, 0.007)
+
+        ls.setColor(0.3, 1.0, 0.4, 1.0)   # heal orbs
+        for o in self.app.orbs:
+            if not o.collected and o.kind == "heal":
                 p = o.node.getPos()
                 self._blip(ls, p.x - pp.x, p.y - pp.y, 0.007)
 

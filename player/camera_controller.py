@@ -1,8 +1,9 @@
+import random
 from panda3d.core import (
     Vec3, Point3, NodePath, WindowProperties,
     CollisionTraverser, CollisionSegment, CollisionNode, CollisionHandlerQueue,
 )
-from math import sin, cos, radians
+from math import sin, cos, radians, exp
 from config import (
     CAM_DISTANCE, CAM_HEIGHT, CAM_ELEV, CAM_ELEV_MIN, CAM_ELEV_MAX,
     CAM_SENSITIVITY, CAM_DAMPING, Masks,
@@ -32,6 +33,7 @@ class CameraController:
         self.zoom_step = 2.0
 
         self._look_ready = False
+        self._shake = 0.0     # decaying impact-shake amplitude
 
         # hide the OS cursor; the HUD crosshair is the aim marker now
         self._captured = True
@@ -80,6 +82,11 @@ class CameraController:
             cos(yaw_rad) * cos(e),
             sin(e),
         )
+
+    def add_shake(self, amount=0.35):
+        """Kick off (or stack onto) a brief impact shake, capped so repeated
+        hits never turn the view into soup."""
+        self._shake = min(self._shake + amount, 0.8)
 
     def _zoom_in(self):
         self.distance = max(self.zoom_min, self.distance - self.zoom_step)
@@ -184,11 +191,23 @@ class CameraController:
         desired_quat = self._dummy.getQuat(self.app.render)
 
         current_quat = self.app.camera.getQuat(self.app.render)
-        t = min(1.0, self.damping * dt)
+        # 1 - e^(-k*dt): converges the same amount per *second* at any frame
+        # rate, unlike a plain damping*dt lerp factor
+        t = 1.0 - exp(-self.damping * dt)
         if current_quat.dot(desired_quat) < 0:
             desired_quat = -desired_quat
         new_quat = current_quat * ((current_quat.conjugate() * desired_quat) ** t)
         new_quat.normalize()
+
+        # impact shake offsets only the final position (never the orientation
+        # path above), so aim stays true while the view judders
+        if self._shake > 1e-3:
+            desired_pos += Vec3(
+                random.uniform(-1, 1), random.uniform(-1, 1),
+                random.uniform(-1, 1)) * (self._shake * 0.25)
+            self._shake *= exp(-8.0 * dt)   # framerate-independent decay
+        else:
+            self._shake = 0.0
 
         self.app.camera.setPos(desired_pos)
         self.app.camera.setQuat(self.app.render, new_quat)

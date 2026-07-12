@@ -1,9 +1,9 @@
 from direct.interval.IntervalGlobal import Sequence, LerpScaleInterval, LerpColorScaleInterval, Parallel, Func
-from panda3d.core import Vec3, Vec4, CollisionSphere, CollisionNode, MouseButton
-from config import (
-    Masks, PROJECTILE_SPEED, PROJECTILE_LIFETIME, SHOOT_COOLDOWN,
-    ENEMY_KILL_SCORE,
+from panda3d.core import (
+    Point3, Vec3, Vec4, CollisionSphere, CollisionSegment, CollisionNode,
+    MouseButton,
 )
+from config import Masks, PROJECTILE_SPEED, PROJECTILE_LIFETIME, SHOOT_COOLDOWN
 
 
 class Projectile:
@@ -13,16 +13,27 @@ class Projectile:
         self.age = 0.0
         self.alive = True
 
-        self.node = app.loader.loadModel("models/smiley")
-        self.node.reparentTo(app.render)
-        self.node.setScale(0.3)
+        # unscaled root does the moving/colliding; only the visual model is
+        # scaled. Parenting the collision node under a scaled model would
+        # shrink its solids too (the sphere and the sweep would cover 0.3x
+        # the distance they claim).
+        self.node = app.render.attachNewNode("projectile_root")
         self.node.setPos(pos)
-        self.node.setTextureOff(1)
-        self.node.setColor(Vec4(1.0, 0.85, 0.2, 1.0))
+        self.model = app.loader.loadModel("models/smiley")
+        self.model.reparentTo(self.node)
+        self.model.setScale(0.3)
+        self.model.setTextureOff(1)
+        self.model.setColor(Vec4(1.0, 0.85, 0.2, 1.0))
 
         col_node = CollisionNode("projectile")
+        # a bullet dies on the first thing it touches: enemy, wall, or floor.
+        # The sphere gives it a generous hit radius; the segment sweeps the
+        # path travelled since last frame (CCD) so a slow frame can't step the
+        # bullet clean through a thin wall.
         col_node.addSolid(CollisionSphere(0, 0, 0, 0.3))
-        # a bullet dies on the first thing it touches: enemy, wall, or floor
+        col_node.addSolid(CollisionSegment(-direction.x * 0.01, -direction.y * 0.01,
+                                           -direction.z * 0.01, 0, 0, 0))
+        self._sweep_index = 1   # the segment's slot in the node's solid list
         col_node.setFromCollideMask(Masks.ENEMY | Masks.WALL | Masks.FLOOR)
         col_node.setIntoCollideMask(Masks.EMPTY)
         self.col_np = self.node.attachNewNode(col_node)
@@ -33,7 +44,14 @@ class Projectile:
         self.age += dt
         if self.age >= PROJECTILE_LIFETIME:
             return False
-        self.node.setPos(self.node.getPos() + self.direction * PROJECTILE_SPEED * dt)
+        step = self.direction * PROJECTILE_SPEED * dt
+        self.node.setPos(self.node.getPos() + step)
+        # node-local coords: the node never rotates, so pointing the segment
+        # back along -step covers exactly the ground this frame skipped over.
+        # Must go through modifySolid() — addSolid stores a const copy, so
+        # mutating a kept Python reference would never reach the traverser.
+        sweep = self.col_np.node().modifySolid(self._sweep_index)
+        sweep.setPointA(Point3(-step.x, -step.y, -step.z))
         return True
 
     def destroy(self):
@@ -97,9 +115,10 @@ class CombatSystem:
             if enemy.alive and enemy.node == enemy_np:
                 enemy.destroy()
                 self.app.audio.play("enemy_damaged")
-                self.app.scoring.add_kill()
+                # points already include the combo multiplier at kill time
+                points = self.app.scoring.add_kill()
                 self.app.hud.show_feedback(
-                    f"+{ENEMY_KILL_SCORE} Kill!",
+                    f"+{points} Kill!",
                     color=(1, 0.5, 0.1, 1),
                 )
                 break

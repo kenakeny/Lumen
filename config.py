@@ -12,6 +12,23 @@ CAM_DAMPING = 9
 
 ORB_SCORE_VALUE = 10
 
+PLAYER_MAX_HP = 100
+
+# combo: kills chained within the window multiply the next kill's score
+COMBO_WINDOW = 4.0     # seconds to land the next kill before the chain breaks
+COMBO_MAX_MULT = 5
+
+# difficulty: the level climbs as rooms are explored, ramping the enemy pressure
+ROOMS_PER_LEVEL = 4          # rooms stepped into per level
+ENEMY_MAX_CAP = 26           # enemy live cap never scales past this
+ENEMY_SPAWN_INTERVAL_MIN = 3.0
+ENEMY_SPEED_SCALE_PER_LEVEL = 0.06
+ENEMY_SPEED_SCALE_MAX = 1.5
+
+# health orbs: green pickups that restore HP instead of scoring
+HEAL_ORB_CHANCE = 0.2   # chance a spawned orb is a heal orb
+HEAL_AMOUNT = 25
+
 GRAVITY = 20
 JUMP_SPEED = 8
 
@@ -60,6 +77,10 @@ ENEMY_KILL_SCORE = 25
 # audio (0.0 - 1.0)
 SFX_VOLUME = 1
 MUSIC_VOLUME = 0.25
+
+# per-pixel lighting (shader generator). Per-vertex loses the orb/hazard point
+# lights almost entirely on the big room quads — they only sample at corners.
+PER_PIXEL_LIGHTING = True
 
 
 class Masks:

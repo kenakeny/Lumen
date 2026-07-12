@@ -1,18 +1,22 @@
 import random
 from math import atan2, degrees
 from panda3d.core import Vec3, Vec4, CollisionSphere, CollisionNode, PointLight
-from config import Masks, ROOM_SIZE
+from config import Masks, ROOM_SIZE, ENEMY_SPEED, ENEMY_CHASE_SPEED
 from entities.enemy_states import STATES
 
 
 class Enemy:
-    def __init__(self, app, position, room_center):
+    def __init__(self, app, position, room_center, speed_scale=1.0):
         self.app = app
         self.alive = True
         self.home = room_center
         self.patrol_target = Vec3(position)
         self.last_seen = Vec3(position)
         self._bob_timer = 0.0
+        # difficulty-scaled movement; the states read these instead of the
+        # config constants so late-game spawns come out faster
+        self.speed = ENEMY_SPEED * speed_scale
+        self.chase_speed = ENEMY_CHASE_SPEED * speed_scale
 
         self.node = app.loader.loadModel("models/frowney")
         self.node.reparentTo(app.render)
