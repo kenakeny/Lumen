@@ -24,6 +24,8 @@ share/python-wheels/
 *.egg-info/
 .installed.cfg
 *.egg
+# Keep Panda3D .egg model assets tracked
+!assets/**/*.egg
 MANIFEST
 
 # PyInstaller
