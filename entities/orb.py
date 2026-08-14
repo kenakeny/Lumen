@@ -38,7 +38,8 @@ class Orb:
         self.light_np = self.node.attachNewNode(self.light)
         app.render.setLight(self.light_np)
 
-        self.node.hprInterval(2.0, Vec3(360, 0, 0)).loop()
+        self._spin = self.node.hprInterval(2.0, Vec3(360, 0, 0))
+        self._spin.loop()
 
         # collision
         col_node = CollisionNode(spec["node_name"])
@@ -49,6 +50,9 @@ class Orb:
 
     def destroy(self):
         self.collected = True
+        if self._spin:
+            self._spin.finish()
+            self._spin = None
         self.app.render.clearLight(self.light_np)
         self.light_np.removeNode()
         self.col_np.removeNode()

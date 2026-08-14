@@ -65,11 +65,17 @@ class CombatSystem:
     def __init__(self, app):
         self.app = app
         self.projectiles = []
+        self._active_effects = []
         self.shoot_cooldown = 0.0
+        self._wait_trigger_release = False
         # Poll the mouse button each frame instead of binding the "mouse1"
         # event, so holding fires continuously and shooting works no matter
         # what else the player is doing (moving, jumping, sprinting).
         self._mw = app.mouseWatcherNode
+
+    def require_trigger_release(self):
+        """Ignore held left-click until released (prevents Resume click from firing)."""
+        self._wait_trigger_release = True
 
     def _shoot(self):
         if self.shoot_cooldown > 0:
@@ -89,7 +95,11 @@ class CombatSystem:
 
     def update(self, dt):
         self.shoot_cooldown = max(0, self.shoot_cooldown - dt)
-        if self._mw.is_button_down(MouseButton.one()):
+        trigger_down = self._mw.is_button_down(MouseButton.one())
+        if self._wait_trigger_release:
+            if not trigger_down:
+                self._wait_trigger_release = False
+        elif trigger_down:
             self._shoot()
         alive = []
         for p in self.projectiles:
@@ -103,13 +113,21 @@ class CombatSystem:
         proj_np = entry.getFromNodePath().getParent()
         enemy_np = entry.getIntoNodePath().getParent()
 
+        # A projectile carries two solids (sphere + sweep segment), so one shot
+        # can fire multiple hit events in the same frame. Only the first live
+        # projectile match is allowed to deal a kill.
+        hit_proj = None
         for p in self.projectiles:
             if p.alive and p.node == proj_np:
-                hit_pos = p.node.getPos()
-                p.destroy()
-                self.projectiles.remove(p)
-                self._spawn_hit_effect(hit_pos)
+                hit_proj = p
                 break
+        if hit_proj is None:
+            return
+
+        hit_pos = hit_proj.node.getPos()
+        hit_proj.destroy()
+        self.projectiles.remove(hit_proj)
+        self._spawn_hit_effect(hit_pos)
 
         for enemy in self.app.enemies:
             if enemy.alive and enemy.node == enemy_np:
@@ -141,18 +159,29 @@ class CombatSystem:
         effect.setScale(0.5)
         effect.setBillboardPointEye()
         effect.setColor(Vec4(0.3, 1.0, 1.0, 1.0))
-        Sequence(
+
+        def _cleanup(seq_ref):
+            effect.removeNode()
+            if seq_ref in self._active_effects:
+                self._active_effects.remove(seq_ref)
+
+        seq = Sequence(
             Parallel(
                 LerpScaleInterval(effect, 0.3, 3.0, startScale=0.5),
                 LerpColorScaleInterval(effect, 0.3, (1, 1, 1, 0)),
             ),
-            Func(effect.removeNode),
-        ).start()
+        )
+        seq.append(Func(_cleanup, seq))
+        self._active_effects.append(seq)
+        seq.start()
 
     def destroy_all(self):
         for p in self.projectiles:
             p.destroy()
         self.projectiles.clear()
+        for seq in list(self._active_effects):
+            seq.finish()
+        self._active_effects.clear()
 
     def destroy(self):
         self.destroy_all()
