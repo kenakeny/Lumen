@@ -12,8 +12,11 @@ def load_high_score(path=DEFAULT_SAVE_PATH):
     """Return the stored high score, or 0 if the file is missing or unreadable."""
     try:
         with open(path, "r", encoding="utf-8") as f:
-            return int(json.load(f).get("high_score", 0))
-    except (OSError, ValueError, TypeError, json.JSONDecodeError):
+            data = json.load(f)
+        if not isinstance(data, dict):
+            return 0
+        return int(data.get("high_score", 0))
+    except (OSError, ValueError, TypeError, AttributeError, json.JSONDecodeError):
         return 0
 
 

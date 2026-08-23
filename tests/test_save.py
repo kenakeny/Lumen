@@ -49,6 +49,12 @@ class TestSave(unittest.TestCase):
             json.dump({"high_score": "not a number"}, f)
         self.assertEqual(load_high_score(self.path), 0)
 
+    def test_non_dict_json_loads_zero(self):
+        for payload in ([], None, 42, "hello"):
+            with open(self.path, "w", encoding="utf-8") as f:
+                json.dump(payload, f)
+            self.assertEqual(load_high_score(self.path), 0)
+
     def test_save_over_corrupt_file_recovers(self):
         with open(self.path, "w", encoding="utf-8") as f:
             f.write("garbage")

@@ -89,9 +89,13 @@ class CameraController:
         self._shake = min(self._shake + amount, 0.8)
 
     def _zoom_in(self):
+        if not self._captured:
+            return
         self.distance = max(self.zoom_min, self.distance - self.zoom_step)
 
     def _zoom_out(self):
+        if not self._captured:
+            return
         self.distance = min(self.zoom_max, self.distance + self.zoom_step)
 
     def set_captured(self, captured):
