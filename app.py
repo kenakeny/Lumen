@@ -113,6 +113,7 @@ class App(ShowBase):
             self.pause_menu.destroy()
             self.pause_menu = None
         self.paused = False
+        self.combat.require_trigger_release()
         self.cam_controller.set_captured(True)
 
     def _quit_to_menu(self):
