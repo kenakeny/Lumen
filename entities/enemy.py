@@ -1,6 +1,6 @@
 import random
 from math import atan2, degrees
-from panda3d.core import Vec3, Vec4, CollisionSphere, CollisionNode, PointLight
+from panda3d.core import Vec3, Vec4, CollisionSphere, CollisionNode
 from config import Masks, ROOM_SIZE, ENEMY_SPEED, ENEMY_CHASE_SPEED
 from entities.enemy_states import STATES
 
@@ -25,11 +25,8 @@ class Enemy:
         self.node.setTextureOff(1)
         self.node.setColor(Vec4(1.0, 0.2, 0.2, 1.0))
 
-        self.light = PointLight("enemy_light")
-        self.light.setColor(Vec4(1.0, 0.1, 0.0, 1.0))
-        self.light.setAttenuation((1, 0.3, 0.5))
-        self.light_np = self.node.attachNewNode(self.light)
-        app.render.setLight(self.light_np)
+        self.light_color = Vec4(1.0, 0.1, 0.0, 1.0)
+        self.light_attenuation = (1, 0.3, 0.5)
 
         col_node = CollisionNode("enemy")
         col_node.addSolid(CollisionSphere(0, 0, 0, 0.8))
@@ -114,11 +111,12 @@ class Enemy:
             self.node.getZ(),
         )
 
+    def light_spec(self):
+        return (self.node.getPos(), self.light_color, self.light_attenuation)
+
     def destroy(self):
         self.alive = False
         self.app.collision_mgr.unregister_pusher(self.push_np)
-        self.app.render.clearLight(self.light_np)
-        self.light_np.removeNode()
         self.push_np.removeNode()
         self.col_np.removeNode()
         self.node.removeNode()

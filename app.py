@@ -16,10 +16,10 @@ from ui.hud import HUD
 from ui.minimap import Minimap
 from ui.menu import MainMenu, PauseMenu
 from world.dungeon import Dungeon
-from world.lighting import setup_lighting
+from world.lighting import setup_lighting, LightPool
 from config import (
     ENEMY_DAMAGE, ENEMY_DAMAGE_COOLDOWN,
-    HAZARD_DAMAGE_PER_SEC, ROOM_SIZE,
+    HAZARD_DAMAGE_PER_SEC, HAZARD_MAX, ROOM_SIZE,
     ORB_INITIAL_COUNT, ORB_MAX, ORB_SPAWN_INTERVAL,
     ENEMY_INITIAL_COUNT,
     SPAWN_MARGIN, ENEMY_SPAWN_SAFE_DIST,
@@ -57,6 +57,7 @@ class App(ShowBase):
         self.pause_menu = None
 
         self.collision_mgr = CollisionManager(self)
+        self.light_pool = LightPool(self.render)
         self.scoring = ScoreTracker()
         self.difficulty = DifficultyTracker()
         self._enemy_dmg_cooldown = 0.0
@@ -163,6 +164,7 @@ class App(ShowBase):
         self.hazards.clear()
 
         self.combat.destroy()
+        self.light_pool.destroy()
         self.cam_controller.destroy()   # also releases the mouse
         self.player.destroy()
         self.dungeon.destroy()
@@ -237,7 +239,7 @@ class App(ShowBase):
                     Orb(self, self._scatter_in_room(center), self._random_orb_kind()))
         if len(self.enemies) < self.difficulty.enemy_max and random.random() < 0.6:
             self.enemies.append(self._make_enemy(self._scatter_in_room(center), center))
-        if random.random() < 0.15:
+        if len(self.hazards) < HAZARD_MAX and random.random() < 0.15:
             self.hazards.append(HazardZone(self, center))
 
     def _spawn_enemy(self):
@@ -382,6 +384,13 @@ class App(ShowBase):
         if self.player.hp <= 0:
             self._game_over()
             return task.done
+
+        light_sources = [
+            *(o.light_spec() for o in self.orbs if not o.collected),
+            *(e.light_spec() for e in self.enemies if e.alive),
+            *(h.light_spec() for h in self.hazards if h.active),
+        ]
+        self.light_pool.update(player_pos, light_sources)
 
         self.hud.update(self.player.hp, PLAYER_MAX_HP, self.scoring.score,
                         self.difficulty.level, self.scoring.multiplier)

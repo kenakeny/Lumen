@@ -1,4 +1,4 @@
-from panda3d.core import Vec3, Vec4, CollisionBox, CollisionNode, Point3, PointLight
+from panda3d.core import Vec3, Vec4, CollisionBox, CollisionNode, Point3
 from config import Masks, ROOM_SIZE
 
 
@@ -21,12 +21,8 @@ class HazardZone:
         self.node.setTransparency(1)
         self.node.setColor(Vec4(0.8, 0.2, 0.0, 0.7))
 
-        self.light = PointLight("hazard_light")
-        self.light.setColor(Vec4(1.0, 0.3, 0.0, 1.0))
-        self.light.setAttenuation((1, 0.5, 0.5))
-        self.light_np = self.node.attachNewNode(self.light)
-        self.light_np.setZ(0.5)
-        app.render.setLight(self.light_np)
+        self.light_color = Vec4(1.0, 0.3, 0.0, 1.0)
+        self.light_attenuation = (1, 0.5, 0.5)
 
         col_node = CollisionNode("hazard")
         col_node.addSolid(CollisionBox(Point3(0, 0, 0.5), hs, hs, 0.5))
@@ -34,9 +30,11 @@ class HazardZone:
         col_node.setIntoCollideMask(Masks.HAZARD)
         self.col_np = self.node.attachNewNode(col_node)
 
+    def light_spec(self):
+        p = self.node.getPos()
+        return (Point3(p.x, p.y, p.z + 0.5), self.light_color, self.light_attenuation)
+
     def destroy(self):
         self.active = False
-        self.app.render.clearLight(self.light_np)
-        self.light_np.removeNode()
         self.col_np.removeNode()
         self.node.removeNode()
