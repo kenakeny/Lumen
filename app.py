@@ -394,6 +394,6 @@ class App(ShowBase):
 
         self.hud.update(self.player.hp, PLAYER_MAX_HP, self.scoring.score,
                         self.difficulty.level, self.scoring.multiplier)
-        self.minimap.update()
+        self.minimap.update(dt)
         self.cam_controller.update(dt)
         return task.cont
