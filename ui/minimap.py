@@ -12,6 +12,7 @@ from panda3d.core import (
 )
 
 RADAR_RANGE = 45.0   # world units from player to the edge of the ring
+MINIMAP_UPDATE_INTERVAL = 0.05   # 20 Hz redraw cap to avoid per-frame LineSegs rebuilds
 
 
 class Minimap:
@@ -35,6 +36,7 @@ class Minimap:
 
         self._draw_compass()
         self._dots_np = None
+        self._redraw_timer = MINIMAP_UPDATE_INTERVAL   # draw immediately on first frame
 
     # --- static geometry ----------------------------------------------------
 
@@ -102,7 +104,12 @@ class Minimap:
         ls.drawTo(x - r, 0, z + r)
         ls.drawTo(x - r, 0, z - r)
 
-    def update(self):
+    def update(self, dt=MINIMAP_UPDATE_INTERVAL):
+        self._redraw_timer += dt
+        if self._redraw_timer < MINIMAP_UPDATE_INTERVAL:
+            return
+        self._redraw_timer = 0.0
+
         if self._dots_np:
             self._dots_np.removeNode()
 

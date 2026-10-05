@@ -1,4 +1,4 @@
-from panda3d.core import Vec3, Vec4, PointLight, CollisionSphere, CollisionNode
+from panda3d.core import Vec3, Vec4, CollisionSphere, CollisionNode
 from config import Masks
 
 
@@ -32,11 +32,8 @@ class Orb:
         self.node.setTextureOff(1)
         self.node.setColor(spec["color"])
 
-        self.light = PointLight("orb_light")
-        self.light.setColor(spec["light"])
-        self.light.setAttenuation((1, 0, 0.5))
-        self.light_np = self.node.attachNewNode(self.light)
-        app.render.setLight(self.light_np)
+        self.light_color = spec["light"]
+        self.light_attenuation = (1, 0, 0.5)
 
         self._spin = self.node.hprInterval(2.0, Vec3(360, 0, 0))
         self._spin.loop()
@@ -48,12 +45,13 @@ class Orb:
         col_node.setIntoCollideMask(Masks.ORB)
         self.col_np = self.node.attachNewNode(col_node)
 
+    def light_spec(self):
+        return (self.node.getPos(), self.light_color, self.light_attenuation)
+
     def destroy(self):
         self.collected = True
         if self._spin:
             self._spin.finish()
             self._spin = None
-        self.app.render.clearLight(self.light_np)
-        self.light_np.removeNode()
         self.col_np.removeNode()
         self.node.removeNode()

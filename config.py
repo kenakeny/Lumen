@@ -57,6 +57,7 @@ ENEMY_ATTACK_COOLDOWN = 0.8    # recover time after a lunge
 ENEMY_SEARCH_TIME = 3.0        # how long to hunt the last-seen spot before giving up
 
 HAZARD_DAMAGE_PER_SEC = 15
+HAZARD_MAX = 12             # cap active hazards as the dungeon expands
 
 # spawning: initial counts, live caps, and how often new ones appear
 ORB_INITIAL_COUNT = 10
@@ -81,6 +82,7 @@ MUSIC_VOLUME = 0.25
 # per-pixel lighting (shader generator). Per-vertex loses the orb/hazard point
 # lights almost entirely on the big room quads — they only sample at corners.
 PER_PIXEL_LIGHTING = True
+MAX_DYNAMIC_LIGHTS = 6      # pooled point lights (prevents shader recompiles)
 
 
 class Masks:

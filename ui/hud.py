@@ -15,6 +15,7 @@ class HUD:
     def __init__(self, app):
         self.app = app
         self._feedback_seq = None
+        self._last_state = None
 
         self.hp_frame = OnscreenImage(
             image="assets/models/UI/stoneFrame.png",
@@ -106,6 +107,11 @@ class HUD:
         return np
 
     def update(self, hp, max_hp, score, level=1, multiplier=1):
+        state = (int(hp), max_hp, score, level, multiplier)
+        if state == self._last_state:
+            return
+        self._last_state = state
+
         ratio = max(0, hp / max_hp)
         self.hp_bar["frameSize"] = (-0.3 * ratio, 0.3 * ratio, -0.04, 0.04)
         offset = 0.3 * (1 - ratio)   # keep the bar's left edge pinned as it drains
