@@ -75,6 +75,21 @@ class Enemy:
         p = self.node.getPos()
         return Vec3(player_pos.x - p.x, player_pos.y - p.y, 0).length()
 
+    def can_see(self, player_pos, max_range):
+        """True if the player is within ``max_range`` and no wall blocks sight."""
+        if self.player_dist(player_pos) >= max_range:
+            return False
+        p = self.node.getPos()
+        start = Vec3(p.x, p.y, max(p.z, 1.0))
+        end = Vec3(player_pos.x, player_pos.y, player_pos.z + 1.0)
+        return self.app.collision_mgr.has_line_of_sight(start, end)
+
+    def reset_home_here(self):
+        """Adopt the current room center as home (recovery if return gets wedged)."""
+        p = self.node.getPos()
+        gx, gy = self.app.dungeon.cell_of(p)
+        self.home = Vec3(gx * ROOM_SIZE, gy * ROOM_SIZE, self.home.z)
+
     def dir_to(self, point):
         p = self.node.getPos()
         d = Vec3(point.x - p.x, point.y - p.y, 0)

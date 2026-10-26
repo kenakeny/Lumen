@@ -1,7 +1,9 @@
 from panda3d.core import (
     CollisionTraverser, CollisionHandlerEvent,
     CollisionHandlerPusher, CollisionHandlerQueue,
+    CollisionSegment, CollisionNode,
 )
+from config import Masks
 
 
 class CollisionManager:
@@ -23,6 +25,17 @@ class CollisionManager:
 
         # queue handler for ground ray
         self.ray_queue = CollisionHandlerQueue()
+
+        # shared wall-occlusion ray for enemy line-of-sight queries
+        los_node = CollisionNode("los_seg")
+        self._los_seg = CollisionSegment(0, 0, 0, 0, 0, 1)
+        los_node.addSolid(self._los_seg)
+        los_node.setFromCollideMask(Masks.WALL)
+        los_node.setIntoCollideMask(Masks.EMPTY)
+        self._los_np = app.render.attachNewNode(los_node)
+        self._los_trav = CollisionTraverser("los_trav")
+        self._los_queue = CollisionHandlerQueue()
+        self._los_trav.addCollider(self._los_np, self._los_queue)
 
     def register_from_collider(self, col_np):
         self.traverser.addCollider(col_np, self.handler)
@@ -51,6 +64,18 @@ class CollisionManager:
         self.ray_queue.sortEntries()
         entry = self.ray_queue.getEntry(0)
         return entry.getSurfacePoint(self.app.render).z
+
+    def has_line_of_sight(self, start, end):
+        """Return True if no wall blocks the segment from ``start`` to ``end``."""
+        if (end - start).lengthSquared() < 1e-6:
+            return True
+        self._los_seg.setPointA(start)
+        self._los_seg.setPointB(end)
+        self._los_trav.traverse(self.app.render)
+        return self._los_queue.getNumEntries() == 0
+
+    def destroy(self):
+        self._los_np.removeNode()
 
     def accept(self, pattern, callback):
         self.app.accept(pattern, callback)

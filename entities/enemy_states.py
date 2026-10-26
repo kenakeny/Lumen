@@ -46,7 +46,7 @@ class Patrol(State):
         self.enemy.pick_patrol_target()
 
     def update(self, dt, player_pos):
-        if self.enemy.player_dist(player_pos) < ENEMY_DETECT_RANGE:
+        if self.enemy.can_see(player_pos, ENEMY_DETECT_RANGE):
             return "chase"
         remaining = self.enemy.move_toward(self.enemy.patrol_target, self.enemy.speed, dt)
         if remaining < 0.5:
@@ -60,11 +60,11 @@ class Chase(State):
 
     def update(self, dt, player_pos):
         dist = self.enemy.player_dist(player_pos)
+        if not self.enemy.can_see(player_pos, ENEMY_LOSE_RANGE):
+            return "search"
         self.enemy.remember(player_pos)
         if dist <= ENEMY_ATTACK_RANGE:
             return "attack"
-        if dist > ENEMY_LOSE_RANGE:
-            return "search"
         self.enemy.move_toward(player_pos, self.enemy.chase_speed, dt)
         return None
 
@@ -98,7 +98,7 @@ class Attack(State):
 
         else:  # recover
             if self.t >= ENEMY_ATTACK_COOLDOWN:
-                if self.enemy.player_dist(player_pos) < ENEMY_DETECT_RANGE:
+                if self.enemy.can_see(player_pos, ENEMY_DETECT_RANGE):
                     return "chase"
                 return "search"
         return None
@@ -113,7 +113,7 @@ class Search(State):
 
     def update(self, dt, player_pos):
         self.t += dt
-        if self.enemy.player_dist(player_pos) < ENEMY_DETECT_RANGE:
+        if self.enemy.can_see(player_pos, ENEMY_DETECT_RANGE):
             return "chase"
         remaining = self.enemy.move_toward(self.enemy.last_seen, self.enemy.speed, dt)
         if remaining < 0.5:
@@ -124,14 +124,23 @@ class Search(State):
 
 
 class Return(State):
-    """Walk back to the home room, then resume patrolling."""
+    """Walk back to the home room, then resume patrolling.
+
+    If a doorway/wall wedges the enemy for too long, adopt the current room as
+    its new home so it resumes patrolling instead of pushing a wall forever.
+    """
     name = "return"
+    MAX_RETURN_TIME = 6.0
 
     def update(self, dt, player_pos):
-        if self.enemy.player_dist(player_pos) < ENEMY_DETECT_RANGE:
+        self.t += dt
+        if self.enemy.can_see(player_pos, ENEMY_DETECT_RANGE):
             return "chase"
         remaining = self.enemy.move_toward(self.enemy.home, self.enemy.speed, dt)
         if remaining < 0.5:
+            return "patrol"
+        if self.t >= self.MAX_RETURN_TIME:
+            self.enemy.reset_home_here()
             return "patrol"
         return None
 
