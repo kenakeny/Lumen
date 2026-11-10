@@ -164,6 +164,7 @@ class App(ShowBase):
         self.hazards.clear()
 
         self.combat.destroy()
+        self.collision_mgr.destroy()
         self.light_pool.destroy()
         self.cam_controller.destroy()   # also releases the mouse
         self.player.destroy()
