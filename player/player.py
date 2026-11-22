@@ -70,7 +70,7 @@ class Player:
     def _down(self, action):
         return self._mw.is_button_down(self._buttons[action])
 
-    def update(self, dt, cam_yaw=0.0):
+    def update(self, dt):
         # dt arrives pre-clamped by the App's game loop
         input_dir = Vec3(0, 0, 0)
         if self._down("forward"):

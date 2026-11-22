@@ -11,12 +11,12 @@ class HazardZone:
         self.active = True
         hs = HAZARD_SIZE
 
-        from world.room_builder import _make_box_geom, _make_material
-        geom = _make_box_geom("hazard", hs, hs, 0.02)
+        from world.room_builder import make_box_geom, make_material
+        geom = make_box_geom("hazard", hs, hs, 0.02)
         self.node = app.render.attachNewNode(geom)
         self.node.setPos(position.x, position.y, 0.02)
 
-        mat = _make_material((0.6, 0.15, 0.0))
+        mat = make_material((0.6, 0.15, 0.0))
         self.node.setMaterial(mat)
         self.node.setTransparency(1)
         self.node.setColor(Vec4(0.8, 0.2, 0.0, 0.7))
