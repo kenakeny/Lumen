@@ -327,7 +327,7 @@ class App(ShowBase):
         # feed a huge dt to enemies/projectiles/camera and teleport everything
         dt = min(globalClock.getDt(), 0.05)
 
-        self.player.update(dt, self.cam_controller.yaw)
+        self.player.update(dt)
 
         player_pos = self.player.node.getPos()
 

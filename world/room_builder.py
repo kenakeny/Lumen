@@ -6,7 +6,7 @@ from panda3d.core import (
 from config import Masks, ROOM_SIZE, WALL_HEIGHT, WALL_THICKNESS, DOOR_WIDTH
 
 
-def _make_box_geom(name, hx, hy, hz):
+def make_box_geom(name, hx, hy, hz):
     fmt = GeomVertexFormat.getV3n3()
     vdata = GeomVertexData(name, fmt, Geom.UHStatic)
     vertex = GeomVertexWriter(vdata, "vertex")
@@ -39,7 +39,7 @@ def _make_box_geom(name, hx, hy, hz):
     return node
 
 
-def _make_material(color):
+def make_material(color):
     mat = Material()
     mat.setDiffuse(Vec4(*color, 1))
     mat.setAmbient(Vec4(*color, 1))
@@ -53,8 +53,8 @@ WALL_MAT = None
 def _get_materials():
     global FLOOR_MAT, WALL_MAT
     if FLOOR_MAT is None:
-        FLOOR_MAT = _make_material((0.35, 0.30, 0.25))
-        WALL_MAT = _make_material((0.55, 0.50, 0.45))
+        FLOOR_MAT = make_material((0.35, 0.30, 0.25))
+        WALL_MAT = make_material((0.55, 0.50, 0.45))
     return FLOOR_MAT, WALL_MAT
 
 
@@ -76,7 +76,7 @@ def build_room(parent, gx, gy, openings):
     visual = root.attachNewNode("visual")
 
     # floor
-    floor_geom = _make_box_geom("floor", hs, hs, 0.05)
+    floor_geom = make_box_geom("floor", hs, hs, 0.05)
     floor_np = visual.attachNewNode(floor_geom)
     floor_np.setPos(0, 0, -0.05)
     floor_np.setMaterial(floor_mat)
@@ -91,16 +91,8 @@ def build_room(parent, gx, gy, openings):
     wh = WALL_HEIGHT / 2
     wt = WALL_THICKNESS / 2
 
-    wall_specs = {
-        "N": _north_wall_segments,
-        "S": _south_wall_segments,
-        "E": _east_wall_segments,
-        "W": _west_wall_segments,
-    }
-
-    for side, builder in wall_specs.items():
-        has_door = side in openings
-        for seg in builder(hs, wh, wt, has_door):
+    for side in ("N", "S", "E", "W"):
+        for seg in _wall_segments(side, hs, wh, wt, side in openings):
             _place_wall(visual, root, seg, wall_mat)
 
     # merge the room's ~9 static geoms into as few draw calls as possible —
@@ -109,47 +101,26 @@ def build_room(parent, gx, gy, openings):
     return root
 
 
-def _north_wall_segments(hs, wh, wt, has_door):
+def _wall_segments(side, hs, wh, wt, has_door):
+    """Return 1 solid wall box or 2 flanking door segments for a room side."""
+    tag = side.lower()
+    horizontal = side in ("N", "S")
+    fixed = hs if side in ("N", "E") else -hs
+
+    def _entry(name, span_pos, span_half):
+        if horizontal:
+            return (name, span_pos, fixed, wh, span_half, wt, wh)
+        return (name, fixed, span_pos, wh, wt, span_half, wh)
+
     if not has_door:
-        return [("wall_n", 0, hs, wh, hs, wt, wh)]
+        return [_entry(f"wall_{tag}", 0, hs)]
+
     dh = DOOR_WIDTH / 2
     seg_len = (ROOM_SIZE - DOOR_WIDTH) / 4
+    offset = dh + seg_len
     return [
-        ("wall_n_l", -(dh + seg_len), hs, wh, seg_len, wt, wh),
-        ("wall_n_r", (dh + seg_len), hs, wh, seg_len, wt, wh),
-    ]
-
-
-def _south_wall_segments(hs, wh, wt, has_door):
-    if not has_door:
-        return [("wall_s", 0, -hs, wh, hs, wt, wh)]
-    dh = DOOR_WIDTH / 2
-    seg_len = (ROOM_SIZE - DOOR_WIDTH) / 4
-    return [
-        ("wall_s_l", -(dh + seg_len), -hs, wh, seg_len, wt, wh),
-        ("wall_s_r", (dh + seg_len), -hs, wh, seg_len, wt, wh),
-    ]
-
-
-def _east_wall_segments(hs, wh, wt, has_door):
-    if not has_door:
-        return [("wall_e", hs, 0, wh, wt, hs, wh)]
-    dh = DOOR_WIDTH / 2
-    seg_len = (ROOM_SIZE - DOOR_WIDTH) / 4
-    return [
-        ("wall_e_l", hs, -(dh + seg_len), wh, wt, seg_len, wh),
-        ("wall_e_r", hs, (dh + seg_len), wh, wt, seg_len, wh),
-    ]
-
-
-def _west_wall_segments(hs, wh, wt, has_door):
-    if not has_door:
-        return [("wall_w", -hs, 0, wh, wt, hs, wh)]
-    dh = DOOR_WIDTH / 2
-    seg_len = (ROOM_SIZE - DOOR_WIDTH) / 4
-    return [
-        ("wall_w_l", -hs, -(dh + seg_len), wh, wt, seg_len, wh),
-        ("wall_w_r", -hs, (dh + seg_len), wh, wt, seg_len, wh),
+        _entry(f"wall_{tag}_l", -offset, seg_len),
+        _entry(f"wall_{tag}_r", offset, seg_len),
     ]
 
 
@@ -158,7 +129,7 @@ def _place_wall(visual, col_parent, seg, mat):
     under ``col_parent`` so the flatten never touches its transform."""
     name, px, py, pz, hx, hy, hz = seg
 
-    geom = _make_box_geom(name, hx, hy, hz)
+    geom = make_box_geom(name, hx, hy, hz)
     np = visual.attachNewNode(geom)
     np.setPos(px, py, pz)
     np.setMaterial(mat)
