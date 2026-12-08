@@ -10,6 +10,7 @@ from systems.collision_manager import CollisionManager
 from systems.combat import CombatSystem
 from systems.audio import AudioManager
 from systems.scoring import ScoreTracker
+from systems.difficulty import DifficultyTracker
 from systems.save import load_high_score, save_high_score
 from ui.hud import HUD
 from ui.minimap import Minimap
@@ -20,8 +21,9 @@ from config import (
     ENEMY_DAMAGE, ENEMY_DAMAGE_COOLDOWN,
     HAZARD_DAMAGE_PER_SEC, ROOM_SIZE,
     ORB_INITIAL_COUNT, ORB_MAX, ORB_SPAWN_INTERVAL,
-    ENEMY_INITIAL_COUNT, ENEMY_MAX, ENEMY_SPAWN_INTERVAL,
+    ENEMY_INITIAL_COUNT,
     SPAWN_MARGIN, ENEMY_SPAWN_SAFE_DIST,
+    PLAYER_MAX_HP, HEAL_ORB_CHANCE, HEAL_AMOUNT,
 )
 
 
@@ -56,7 +58,7 @@ class App(ShowBase):
 
         self.collision_mgr = CollisionManager(self)
         self.scoring = ScoreTracker()
-        self.current_level = 1
+        self.difficulty = DifficultyTracker()
         self._enemy_dmg_cooldown = 0.0
         self._hazard_timer = 0.0
         self._in_hazard = False
@@ -68,6 +70,7 @@ class App(ShowBase):
         self.combat = CombatSystem(self)
 
         self.collision_mgr.accept("player-into-orb", self._on_orb_collected)
+        self.collision_mgr.accept("player-into-health", self._on_heal_collected)
         self.collision_mgr.accept("player-into-enemy", self._on_enemy_hit)
         self.collision_mgr.accept("projectile-into-enemy", self.combat.on_hit)
         self.collision_mgr.accept("projectile-into-wall", self.combat.on_environment)
@@ -75,10 +78,21 @@ class App(ShowBase):
         self.collision_mgr.accept("player-into-hazard", self._on_hazard)
         self.collision_mgr.accept("player-again-hazard", self._on_hazard)
         self.accept("escape", self._toggle_pause)
+        self._debug_view = False
+        self.accept("f3", self._toggle_debug_view)
 
         self.taskMgr.add(self._update, "game_update")
 
     # --- pause / teardown / game over --------------------------------------
+
+    def _toggle_debug_view(self):
+        """F3: visualize live collisions + show the FPS meter (dev aid)."""
+        self._debug_view = not self._debug_view
+        if self._debug_view:
+            self.collision_mgr.traverser.showCollisions(self.render)
+        else:
+            self.collision_mgr.traverser.hideCollisions()
+        self.setFrameRateMeter(self._debug_view)
 
     def _toggle_pause(self):
         if not self._started:
@@ -117,6 +131,7 @@ class App(ShowBase):
     def _teardown_game(self):
         self.taskMgr.remove("game_update")
         self.ignore("player-into-orb")
+        self.ignore("player-into-health")
         self.ignore("player-into-enemy")
         self.ignore("projectile-into-enemy")
         self.ignore("projectile-into-wall")
@@ -124,6 +139,9 @@ class App(ShowBase):
         self.ignore("player-into-hazard")
         self.ignore("player-again-hazard")
         self.ignore("escape")
+        self.ignore("f3")
+        if self._debug_view:
+            self._toggle_debug_view()   # leave no collision overlay behind
 
         if self.pause_menu:
             self.pause_menu.destroy()
@@ -174,7 +192,7 @@ class App(ShowBase):
         self.enemies = []
         for _ in range(ENEMY_INITIAL_COUNT):
             center = random.choice(self.non_spawn)
-            self.enemies.append(Enemy(self, self._scatter_in_room(center), center))
+            self.enemies.append(self._make_enemy(self._scatter_in_room(center), center))
 
         self.hazards = []
         hazard_count = max(1, len(self.non_spawn) // 4)
@@ -195,9 +213,18 @@ class App(ShowBase):
             center.z,
         )
 
+    def _random_orb_kind(self):
+        return "heal" if random.random() < HEAL_ORB_CHANCE else "score"
+
     def _spawn_orb(self):
         center = random.choice(self.non_spawn)
-        self.orbs.append(Orb(self, self._scatter_in_room(center)))
+        self.orbs.append(
+            Orb(self, self._scatter_in_room(center), self._random_orb_kind()))
+
+    def _make_enemy(self, position, center):
+        """Spawn an enemy at the current difficulty's speed."""
+        return Enemy(self, position, center,
+                     speed_scale=self.difficulty.enemy_speed_scale)
 
     def _populate_room(self, center):
         """Stock a freshly grown room: a couple of orbs, usually an enemy, and
@@ -205,9 +232,10 @@ class App(ShowBase):
         Respects the same live caps as the timed spawners."""
         for _ in range(random.randint(1, 2)):
             if len(self.orbs) < ORB_MAX:
-                self.orbs.append(Orb(self, self._scatter_in_room(center)))
-        if len(self.enemies) < ENEMY_MAX and random.random() < 0.6:
-            self.enemies.append(Enemy(self, self._scatter_in_room(center), center))
+                self.orbs.append(
+                    Orb(self, self._scatter_in_room(center), self._random_orb_kind()))
+        if len(self.enemies) < self.difficulty.enemy_max and random.random() < 0.6:
+            self.enemies.append(self._make_enemy(self._scatter_in_room(center), center))
         if random.random() < 0.15:
             self.hazards.append(HazardZone(self, center))
 
@@ -217,7 +245,7 @@ class App(ShowBase):
         far = [c for c in self.non_spawn
                if (c - player_pos).lengthSquared() > ENEMY_SPAWN_SAFE_DIST ** 2]
         center = random.choice(far or self.non_spawn)
-        self.enemies.append(Enemy(self, self._scatter_in_room(center), center))
+        self.enemies.append(self._make_enemy(self._scatter_in_room(center), center))
 
     def _update_spawns(self, dt):
         # drop dead/collected entries so the lists don't grow unbounded
@@ -231,9 +259,9 @@ class App(ShowBase):
                 self._spawn_orb()
 
         self._enemy_spawn_timer += dt
-        if self._enemy_spawn_timer >= ENEMY_SPAWN_INTERVAL:
+        if self._enemy_spawn_timer >= self.difficulty.enemy_spawn_interval:
             self._enemy_spawn_timer = 0.0
-            if len(self.enemies) < ENEMY_MAX:
+            if len(self.enemies) < self.difficulty.enemy_max:
                 self._spawn_enemy()
 
     def _on_orb_collected(self, entry):
@@ -249,12 +277,26 @@ class App(ShowBase):
                 )
                 break
 
+    def _on_heal_collected(self, entry):
+        orb_np = entry.getIntoNodePath().getParent()
+        for orb in self.orbs:
+            if not orb.collected and orb.node == orb_np:
+                orb.destroy()
+                self.player.heal(HEAL_AMOUNT)
+                self.audio.play("orb_pickup")
+                self.hud.show_feedback(
+                    f"+{HEAL_AMOUNT} HP",
+                    color=(0.3, 1.0, 0.4, 1),
+                )
+                break
+
     def _on_enemy_hit(self, entry):
         if self._enemy_dmg_cooldown > 0:
             return
         self.player.take_damage(ENEMY_DAMAGE)
         self._enemy_dmg_cooldown = ENEMY_DAMAGE_COOLDOWN
         self.audio.play("ouch")
+        self.cam_controller.add_shake(0.4)
         self.hud.show_feedback("Ouch!", color=(1, 0.2, 0.2, 1))
 
         enemy_pos = entry.getIntoNodePath().getParent().getPos()
@@ -277,27 +319,37 @@ class App(ShowBase):
         if self.paused:
             return task.cont
 
-        dt = globalClock.getDt()
+        # clamp at the source so a frame hitch (e.g. a room being built) can't
+        # feed a huge dt to enemies/projectiles/camera and teleport everything
+        dt = min(globalClock.getDt(), 0.05)
 
         self.player.update(dt, self.cam_controller.yaw)
 
         player_pos = self.player.node.getPos()
 
         # the dungeon expands as you explore: first visit to a room sprouts a
-        # new room off it (if it has a free side) and opens a doorway to it
+        # new room off it (if it has a free side) and opens a doorway to it.
+        # Exploration also drives the difficulty level up.
         cell = self.dungeon.cell_of(player_pos)
         if cell in self.dungeon.cells and cell not in self._visited_cells:
             self._visited_cells.add(cell)
+            leveled_up = self.difficulty.room_explored()
             new_center = self.dungeon.expand_from(cell)
             if new_center is not None:
                 self.non_spawn.append(new_center)
                 self.audio.play("rumble")
                 self._populate_room(new_center)
+            if leveled_up:
+                self.hud.show_feedback(
+                    f"Level {self.difficulty.level}!",
+                    color=(1, 0.9, 0.3, 1), duration=2.0,
+                )
 
         for enemy in self.enemies:
             enemy.update(dt, player_pos)
 
         self.combat.update(dt)
+        self.scoring.update(dt)   # combo chain expires if kills stop landing
         self._update_spawns(dt)
 
         self.collision_mgr.traverse()
@@ -320,6 +372,7 @@ class App(ShowBase):
                 self.player.take_damage(int(HAZARD_DAMAGE_PER_SEC * self._hazard_timer))
                 self._hazard_timer = 0.0
                 self.audio.play("ouch")
+                self.cam_controller.add_shake(0.2)
                 self.hud.show_feedback("Burning!", color=(1, 0.4, 0.0, 1))
         else:
             self._hazard_timer = 0.0
@@ -329,7 +382,8 @@ class App(ShowBase):
             self._game_over()
             return task.done
 
-        self.hud.update(self.player.hp, 100, self.scoring.score, self.current_level)
+        self.hud.update(self.player.hp, PLAYER_MAX_HP, self.scoring.score,
+                        self.difficulty.level, self.scoring.multiplier)
         self.minimap.update()
         self.cam_controller.update(dt)
         return task.cont

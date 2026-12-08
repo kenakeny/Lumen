@@ -7,10 +7,15 @@ for score, dodge hazards, and gun down enemies that hunt you down.
 
 ## Gameplay
 
-- **Orbs** — collect them for points.
+- **Orbs** — collect the blue ones for points. Green ones restore health.
 - **Enemies** — patrol their rooms until they spot you, then give chase. Shoot
   them down before they reach you. They keep spawning over time, so it never
   fully clears out.
+- **Combos** — chain kills within a few seconds of each other and each one is
+  worth more than the last (up to x5). Let the chain lapse and it resets.
+- **Levels** — every few rooms you explore raises the level: more enemies,
+  spawning faster, moving quicker. Exploring is how you score, but it's also
+  what turns up the heat.
 - **Hazards** — glowing floor zones that burn you while you stand in them.
 - **Score** — earned from orbs and kills, shown on the HUD alongside your health.
   Your best score is saved between runs and shown on the main menu.
@@ -25,6 +30,7 @@ for score, dodge hazards, and gun down enemies that hunt you down.
 | **Mouse wheel** | Zoom in / out |
 | **Space** | Jump |
 | **Shift** | Sprint |
+| **F3** | Debug overlay (collision visualization + FPS meter) |
 
 Aiming, facing, and movement are all driven by the camera's forward direction, so the crosshair always marks exactly where your shots go including up and down when you tilt the view.
 
@@ -45,8 +51,8 @@ python main.py
 
 ## Tests
 
-The pure-logic pieces (camera smoothing, scoring, high-score persistence) are
-covered by unit tests. From the repo root:
+The pure-logic pieces (camera smoothing, scoring/combos, difficulty scaling,
+high-score persistence) are covered by unit tests. From the repo root:
 
 ```bash
 python -m unittest
@@ -61,7 +67,7 @@ python -m unittest
 | `player/` | Player movement, the follow/aim camera |
 | `world/` | Dungeon generation, rooms, lighting |
 | `entities/` | Orbs, enemies, hazards |
-| `systems/` | Collision, combat, scoring, audio, save |
+| `systems/` | Collision, combat, scoring, difficulty, audio, save |
 | `ui/` | HUD and menus |
 | `utils/` | Math helpers |
 | `tests/` | Unit tests |

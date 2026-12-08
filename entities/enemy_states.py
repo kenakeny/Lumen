@@ -14,7 +14,7 @@ The idea is as follows:
 
 from panda3d.core import Vec3
 from config import (
-    ENEMY_SPEED, ENEMY_CHASE_SPEED, ENEMY_DETECT_RANGE, ENEMY_LOSE_RANGE,
+    ENEMY_DETECT_RANGE, ENEMY_LOSE_RANGE,
     ENEMY_ATTACK_RANGE, ENEMY_ATTACK_WINDUP, ENEMY_ATTACK_LUNGE_SPEED,
     ENEMY_ATTACK_LUNGE_TIME, ENEMY_ATTACK_COOLDOWN, ENEMY_SEARCH_TIME,
 )
@@ -48,7 +48,7 @@ class Patrol(State):
     def update(self, dt, player_pos):
         if self.enemy.player_dist(player_pos) < ENEMY_DETECT_RANGE:
             return "chase"
-        remaining = self.enemy.move_toward(self.enemy.patrol_target, ENEMY_SPEED, dt)
+        remaining = self.enemy.move_toward(self.enemy.patrol_target, self.enemy.speed, dt)
         if remaining < 0.5:
             self.enemy.pick_patrol_target()
         return None
@@ -65,7 +65,7 @@ class Chase(State):
             return "attack"
         if dist > ENEMY_LOSE_RANGE:
             return "search"
-        self.enemy.move_toward(player_pos, ENEMY_CHASE_SPEED, dt)
+        self.enemy.move_toward(player_pos, self.enemy.chase_speed, dt)
         return None
 
 
@@ -115,7 +115,7 @@ class Search(State):
         self.t += dt
         if self.enemy.player_dist(player_pos) < ENEMY_DETECT_RANGE:
             return "chase"
-        remaining = self.enemy.move_toward(self.enemy.last_seen, ENEMY_SPEED, dt)
+        remaining = self.enemy.move_toward(self.enemy.last_seen, self.enemy.speed, dt)
         if remaining < 0.5:
             self.enemy.node.setH(self.enemy.node.getH() + 120 * dt)   # scan around
         if self.t >= ENEMY_SEARCH_TIME:
@@ -130,7 +130,7 @@ class Return(State):
     def update(self, dt, player_pos):
         if self.enemy.player_dist(player_pos) < ENEMY_DETECT_RANGE:
             return "chase"
-        remaining = self.enemy.move_toward(self.enemy.home, ENEMY_SPEED, dt)
+        remaining = self.enemy.move_toward(self.enemy.home, self.enemy.speed, dt)
         if remaining < 0.5:
             return "patrol"
         return None

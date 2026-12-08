@@ -71,9 +71,13 @@ def build_room(parent, gx, gy, openings):
     root = parent.attachNewNode(f"room_{gx}_{gy}")
     root.setPos(wx, wy, 0)
 
+    # visual geometry lives in its own subtree so it can be flattened into a
+    # couple of draw calls without the flatten touching the collision solids
+    visual = root.attachNewNode("visual")
+
     # floor
     floor_geom = _make_box_geom("floor", hs, hs, 0.05)
-    floor_np = root.attachNewNode(floor_geom)
+    floor_np = visual.attachNewNode(floor_geom)
     floor_np.setPos(0, 0, -0.05)
     floor_np.setMaterial(floor_mat)
 
@@ -97,8 +101,11 @@ def build_room(parent, gx, gy, openings):
     for side, builder in wall_specs.items():
         has_door = side in openings
         for seg in builder(hs, wh, wt, has_door):
-            _place_wall(root, seg, wall_mat)
+            _place_wall(visual, root, seg, wall_mat)
 
+    # merge the room's ~9 static geoms into as few draw calls as possible —
+    # the dungeon grows without bound, so per-room cost has to stay flat
+    visual.flattenStrong()
     return root
 
 
@@ -146,11 +153,13 @@ def _west_wall_segments(hs, wh, wt, has_door):
     ]
 
 
-def _place_wall(root, seg, mat):
+def _place_wall(visual, col_parent, seg, mat):
+    """Wall segment: geometry under ``visual`` (flattened later), collision
+    under ``col_parent`` so the flatten never touches its transform."""
     name, px, py, pz, hx, hy, hz = seg
 
     geom = _make_box_geom(name, hx, hy, hz)
-    np = root.attachNewNode(geom)
+    np = visual.attachNewNode(geom)
     np.setPos(px, py, pz)
     np.setMaterial(mat)
 
@@ -158,4 +167,5 @@ def _place_wall(root, seg, mat):
     col.addSolid(CollisionBox(Point3(0, 0, 0), hx, hy, hz))
     col.setIntoCollideMask(Masks.WALL)
     col.setFromCollideMask(Masks.EMPTY)
-    np.attachNewNode(col)
+    col_np = col_parent.attachNewNode(col)
+    col_np.setPos(px, py, pz)

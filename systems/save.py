@@ -25,7 +25,8 @@ def save_high_score(score, path=DEFAULT_SAVE_PATH):
         best = score
         try:
             with open(path, "w", encoding="utf-8") as f:
-                json.dump({"high_score": best}, f)
+                # versioned schema so future formats can migrate old files
+                json.dump({"version": 1, "high_score": best}, f)
         except OSError:
             pass   # a failed save should never take the game down
     return best
