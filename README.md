@@ -1,5 +1,7 @@
 # Lumen
 
+[![CI](https://github.com/kenakeny/Lumen/actions/workflows/ci.yml/badge.svg)](https://github.com/kenakeny/Lumen/actions/workflows/ci.yml)
+
 A top-down-ish twin-stick dungeon crawler built with [Panda3D](https://www.panda3d.org/).
 Explore a procedurally generated dungeon that keeps growing as you explore — stepping
 into a new room can open a doorway to one that wasn't there before. Grab glowing orbs
@@ -52,10 +54,12 @@ python main.py
 ## Tests
 
 The pure-logic pieces (camera smoothing, scoring/combos, difficulty scaling,
-high-score persistence) are covered by unit tests. From the repo root:
+high-score persistence, dungeon layout, enemy state machine) are covered by unit
+tests. They run headless (no window or GPU), and CI runs them on every push and
+pull request to `main`. From the repo root:
 
 ```bash
-python -m unittest
+python -m unittest        # or, as CI does: pytest tests -q
 ```
 
 ## Project layout

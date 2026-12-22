@@ -26,6 +26,13 @@ share/python-wheels/
 *.egg
 # Keep Panda3D .egg model assets tracked
 !assets/**/*.egg
+# Unused sample-pack .egg models (game uses compressed .egg.pz + bambooLaserHit.egg)
+assets/models/BambooLaser/bambooLaser.egg
+assets/models/BambooLaser/playerHit.egg
+assets/models/Environment/environment.egg
+assets/models/PandaChan/box.egg
+assets/models/PandaChan/grass.egg
+assets/models/PandaChan/monkey.egg
 MANIFEST
 
 # PyInstaller
